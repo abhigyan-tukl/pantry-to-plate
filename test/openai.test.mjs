@@ -86,3 +86,14 @@ test('a bad key is not retried on another model', async () => {
   await assert.rejects(call, (e) => /API key/.test(e.message));
   assert.equal(calls, 1);
 });
+
+test('fast tasks try the lighter model first', async () => {
+  process.env.AI_API_KEY = 'k';
+  let model;
+  globalThis.fetch = async (url, opts) => {
+    model = JSON.parse(opts.body).model;
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":3}' } }] }), { status: 200 });
+  };
+  await structuredCall({ system: 's', user: 'u', schemaName: 'x', schema: {}, fast: true });
+  assert.equal(model, 'gemini-3.1-flash-lite');
+});

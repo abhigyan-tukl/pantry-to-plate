@@ -61,10 +61,11 @@ export async function POST(request) {
       schema,
       temperature: 0,
       timeoutMs: 20000,
+      fast: true,
     });
     const result = {
       ingredients: cleanItems(out.ingredients),
-      minutes: cleanMinutes(out.minutes),
+      minutes: cleanMinutes(out.minutes) ?? cleanMinutes(minutesFromText(text)),
       cuisines: cleanCuisines(out.cuisines),
       source: 'ai',
     };
