@@ -428,7 +428,10 @@ export default function Home() {
   return (
     <main>
       <div className="topbar">
-        <button type="button" className="brand" onClick={() => setScreen('landing')}>Pantry to Plate</button>
+        <button type="button" className="brand" onClick={() => setScreen('landing')} aria-label="Pantry to Plate, go to start">
+          <img src="/icon.svg" alt="" width="32" height="32" className="brand-icon" />
+          <span>Pantry to Plate</span>
+        </button>
         {saved && (
           <button
             type="button"
