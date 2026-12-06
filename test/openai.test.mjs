@@ -23,7 +23,7 @@ test('defaults to Gemini through its OpenAI-compatible endpoint', async () => {
   assert.deepEqual(await call(), { ok: true });
   assert.equal(sent.url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
   assert.equal(sent.auth, 'Bearer g-key');
-  assert.equal(sent.body.model, 'gemini-3.8-flash');
+  assert.equal(sent.body.model, 'gemini-3.6-flash');
   assert.equal(sent.body.response_format.type, 'json_schema');
 });
 
@@ -62,7 +62,7 @@ test('a busy model falls back to the second Gemini model', async () => {
     return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":1}' } }] }), { status: 200 });
   };
   assert.deepEqual(await call(), { ok: 1 });
-  assert.deepEqual(models, ['gemini-3.8-flash', 'gemini-3.6-flash']);
+  assert.deepEqual(models, ['gemini-3.6-flash', 'gemini-3.8-flash']);
 });
 
 test('an unsupported thinking level is retried without it', async () => {
