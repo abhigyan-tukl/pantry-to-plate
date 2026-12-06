@@ -330,7 +330,7 @@ function Results({ slots, minutes, pantry, onOpen, onRetry, onAgain, onEdit }) {
         <div style={{ marginTop: 14 }}>
           <FeedbackLink
             label="Neither works? Tell me why"
-            text={`Pantry to Plate feedback\nNeither recipe worked for me because: \n\nI had: ${pantry.join(', ')}\nRecipes shown: ${slots.filter((x) => x.status === 'ok').map((x) => x.recipe.title).join(' / ') || 'none'}`}
+            text={`Pantry to Plate feedback\nNeither recipe worked for me because: \nAnything confusing, slow or missing in the app: \n\nI had: ${pantry.join(', ')}\nRecipes shown: ${slots.filter((x) => x.status === 'ok').map((x) => x.recipe.title).join(' / ') || 'none'}`}
           />
         </div>
       )}
@@ -393,7 +393,7 @@ function Recipe({ recipe, onBack, backLabel, saved, onSave }) {
         <p className="small" style={{ margin: '6px 0 12px' }}>One tap opens WhatsApp with a short message ready. Just fill in the blanks.</p>
         <FeedbackLink
           label="Send feedback on WhatsApp"
-          text={`Pantry to Plate feedback\nRecipe: ${recipe.title}\nWill I cook it? (Yes / Maybe / No): \nAnything confusing or missing: `}
+          text={`Pantry to Plate feedback\nRecipe: ${recipe.title}\nWill I cook it? (Yes / Maybe / No): \nThe recipe (good / OK / not for me): \nAnything confusing, slow or missing in the app: `}
         />
       </section>
 
