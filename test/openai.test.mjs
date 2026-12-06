@@ -51,3 +51,38 @@ test('parseJSON accepts fenced JSON and rejects garbage', () => {
   assert.deepEqual(parseJSON('Here you go: {"a":2}'), { a: 2 });
   assert.throws(() => parseJSON('not json'), (e) => e.status === 502);
 });
+
+test('a busy model falls back to the second Gemini model', async () => {
+  process.env.AI_API_KEY = 'k';
+  const models = [];
+  globalThis.fetch = async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    models.push(body.model);
+    if (models.length === 1) return new Response(JSON.stringify({ error: { message: 'high demand' } }), { status: 503 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":1}' } }] }), { status: 200 });
+  };
+  assert.deepEqual(await call(), { ok: 1 });
+  assert.deepEqual(models, ['gemini-3.8-flash', 'gemini-3.6-flash']);
+});
+
+test('an unsupported thinking level is retried without it', async () => {
+  process.env.AI_API_KEY = 'k';
+  const bodies = [];
+  globalThis.fetch = async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    bodies.push(body);
+    if (bodies.length === 1) return new Response(JSON.stringify({ error: { message: 'Thinking level LOW is not supported' } }), { status: 400 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":2}' } }] }), { status: 200 });
+  };
+  assert.deepEqual(await call(), { ok: 2 });
+  assert.equal(bodies[0].reasoning_effort, 'low');
+  assert.equal(bodies[1].reasoning_effort, undefined);
+});
+
+test('a bad key is not retried on another model', async () => {
+  process.env.AI_API_KEY = 'k';
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response('{}', { status: 401 }); };
+  await assert.rejects(call, (e) => /API key/.test(e.message));
+  assert.equal(calls, 1);
+});

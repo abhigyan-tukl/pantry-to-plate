@@ -6,6 +6,7 @@ import { splitPantryText, minutesFromText } from '../../../lib/pantry.js';
 import { CUISINES, MAX_TEXT, rateLimited, cleanItems, cleanMinutes, cleanCuisines } from '../../../lib/limits.js';
 
 export const runtime = 'nodejs';
+export const maxDuration = 30;
 
 const schema = {
   type: 'object',
@@ -59,7 +60,7 @@ export async function POST(request) {
       schemaName: 'pantry',
       schema,
       temperature: 0,
-      timeoutMs: 15000,
+      timeoutMs: 20000,
     });
     const result = {
       ingredients: cleanItems(out.ingredients),

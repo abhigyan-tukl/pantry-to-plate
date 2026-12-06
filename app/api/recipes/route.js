@@ -125,7 +125,7 @@ Use a common cuisine name such as: ${CUISINES.join(', ')}.`;
 
   const results = await Promise.allSettled(
     briefs(cuisines).map((brief) =>
-      structuredCall({ system, user: `${user}\n${brief}`, schemaName: 'recipe', schema, temperature: 0.8, timeoutMs: 50000 }),
+      structuredCall({ system, user: `${user}\n${brief}`, schemaName: 'recipe', schema, temperature: 0.8, timeoutMs: 55000 }),
     ),
   );
   const recipes = results
