@@ -257,7 +257,7 @@ function Results({ result, busy, error, onOpen, onAgain, onEdit }) {
   return (
     <>
       <button type="button" className="btn" onClick={onEdit} style={{ marginBottom: 14 }}>← Edit ingredients</button>
-      <h1>Your two options</h1>
+      <h1>Your meal options</h1>
       <p className="lead">Pick the one that fits. Missing items are shown before you open a recipe.</p>
       {busy ? (
         <>
@@ -277,6 +277,7 @@ function Results({ result, busy, error, onOpen, onAgain, onEdit }) {
           </article>
         ))
       )}
+      {!busy && result?.note && <div className="warn" role="status">{result.note}</div>}
       {error && <div className="error" role="alert">{error}</div>}
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <button type="button" className="btn" onClick={onAgain} disabled={busy}>Show 2 different ones</button>
