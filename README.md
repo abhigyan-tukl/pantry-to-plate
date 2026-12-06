@@ -21,10 +21,12 @@ No sign-up, no personal data.
 
 | Step | Who does it |
 | --- | --- |
-| Turn free text or voice into ingredient chips, time and cuisine | OpenAI model, structured output (falls back to a simple text split if unavailable) |
-| Write two recipes with quantities and steps | OpenAI model, strict JSON schema |
+| Turn free text or voice into ingredient chips, time and cuisine | AI model, structured output (falls back to a simple text split if unavailable) |
+| Write two recipes with quantities and steps | AI model, strict JSON schema |
 | Decide what is **Also needed** | Plain code (`lib/pantry.js`), not the model, so a missing ingredient is never forgotten |
 | Flag recipes over the time limit | Plain code |
+
+The AI provider is switchable with one setting: Google Gemini (default, free tier), OpenAI or Groq, all through the same OpenAI-compatible request.
 
 Guardrails: input length and ingredient-count limits, user text treated as data in prompts, a light rate limit, and an "AI-generated" label with a food-safety note.
 
@@ -32,7 +34,7 @@ Guardrails: input length and ingredient-count limits, user text treated as data 
 
 ```bash
 npm install
-cp .env.example .env.local   # add your OPENAI_API_KEY
+cp .env.example .env.local   # add your AI_API_KEY
 npm run dev                  # http://localhost:3000
 npm test                     # matching and API-client tests
 ```
@@ -41,11 +43,12 @@ npm test                     # matching and API-client tests
 
 1. vercel.com → **Add New → Project** → import `pantry-to-plate` from GitHub.
 2. Before deploying, open **Environment Variables** and add:
-   - `OPENAI_API_KEY`: your key from platform.openai.com
-   - `OPENAI_MODEL` (optional): defaults to `gpt-4o-mini`
+   - `AI_API_KEY`: your key from Google AI Studio (aistudio.google.com → Get API key)
+   - `AI_PROVIDER` (optional): `gemini` (default), `openai` or `groq`
+   - `AI_MODEL` (optional): override the default model if the provider has retired it
 3. **Deploy.** Every push to `main` redeploys automatically.
 
-Set a monthly spending limit in your OpenAI account before sharing the link.
+On Gemini's free tier, Google may use requests to improve its products, so the app tells users not to include personal details. On a paid provider, set a spending limit before sharing the link.
 
 ## Credits
 

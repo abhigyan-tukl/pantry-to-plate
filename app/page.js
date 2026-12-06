@@ -168,7 +168,7 @@ function Landing({ text, setText, onReview, busy, error }) {
           {busy ? (<><span className="spinner" aria-hidden="true" />Reading your list…</>) : 'Review my ingredients'}
         </button>
       </div>
-      <p className="small">No sign-up. Your list is only used to suggest recipes.</p>
+      <p className="small">No sign-up. Your list is sent to Google's Gemini AI to suggest recipes, so don't include personal details.</p>
     </>
   );
 }

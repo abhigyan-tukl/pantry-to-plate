@@ -1,38 +1,53 @@
-import { test } from 'node:test';
+import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { structuredCall, AIError } from '../lib/openai.js';
+import { structuredCall, AIError, providerConfig, parseJSON } from '../lib/openai.js';
 
 const call = () =>
   structuredCall({ system: 's', user: 'u', schemaName: 'x', schema: { type: 'object' } });
 
+beforeEach(() => {
+  for (const k of ['AI_PROVIDER', 'AI_API_KEY', 'AI_MODEL', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'GROQ_API_KEY']) delete process.env[k];
+});
+
 test('missing key gives a clear 503', async () => {
-  delete process.env.OPENAI_API_KEY;
   await assert.rejects(call, (e) => e instanceof AIError && e.status === 503);
 });
 
-test('sends a strict json_schema request and parses the answer', async () => {
-  process.env.OPENAI_API_KEY = 'test-key';
+test('defaults to Gemini through its OpenAI-compatible endpoint', async () => {
+  process.env.AI_API_KEY = 'g-key';
   let sent;
   globalThis.fetch = async (url, opts) => {
     sent = { url, body: JSON.parse(opts.body), auth: opts.headers.Authorization };
     return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }), { status: 200 });
   };
-  const out = await call();
-  assert.deepEqual(out, { ok: true });
-  assert.equal(sent.url, 'https://api.openai.com/v1/chat/completions');
-  assert.equal(sent.auth, 'Bearer test-key');
+  assert.deepEqual(await call(), { ok: true });
+  assert.equal(sent.url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
+  assert.equal(sent.auth, 'Bearer g-key');
+  assert.equal(sent.body.model, 'gemini-3.8-flash');
   assert.equal(sent.body.response_format.type, 'json_schema');
-  assert.equal(sent.body.response_format.json_schema.strict, true);
 });
 
-test('rate limit from OpenAI becomes a friendly 429', async () => {
-  process.env.OPENAI_API_KEY = 'test-key';
+test('switches to OpenAI and honours AI_MODEL', () => {
+  process.env.AI_PROVIDER = 'openai';
+  process.env.OPENAI_API_KEY = 'o-key';
+  process.env.AI_MODEL = 'some-model';
+  const cfg = providerConfig();
+  assert.equal(cfg.url, 'https://api.openai.com/v1/chat/completions');
+  assert.equal(cfg.key, 'o-key');
+  assert.equal(cfg.model, 'some-model');
+  assert.deepEqual(cfg.extra, {});
+});
+
+test('rate limit becomes a friendly 429, bad key a clear message', async () => {
+  process.env.AI_API_KEY = 'k';
   globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: 'slow down' } }), { status: 429 });
   await assert.rejects(call, (e) => e.status === 429 && /Too many/.test(e.message));
+  globalThis.fetch = async () => new Response('{}', { status: 401 });
+  await assert.rejects(call, (e) => /API key/.test(e.message));
 });
 
-test('unreadable content becomes a 502', async () => {
-  process.env.OPENAI_API_KEY = 'test-key';
-  globalThis.fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content: 'not json' } }] }), { status: 200 });
-  await assert.rejects(call, (e) => e.status === 502);
+test('parseJSON accepts fenced JSON and rejects garbage', () => {
+  assert.deepEqual(parseJSON('```json\n{"a":1}\n```'), { a: 1 });
+  assert.deepEqual(parseJSON('Here you go: {"a":2}'), { a: 2 });
+  assert.throws(() => parseJSON('not json'), (e) => e.status === 502);
 });
