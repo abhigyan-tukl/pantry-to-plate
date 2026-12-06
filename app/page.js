@@ -253,34 +253,49 @@ function Meta({ recipe }) {
   return <p className="meta">{parts.join(' · ')}</p>;
 }
 
-function Results({ result, busy, error, onOpen, onAgain, onEdit }) {
+function SlotCard({ slot, minutes, onOpen, onRetry }) {
+  if (slot.status === 'loading') {
+    return (
+      <div className="card" aria-busy="true">
+        <div className="skeleton" style={{ height: 110, marginBottom: 0 }} aria-hidden="true" />
+        <p className="small" style={{ margin: '10px 0 0' }}>Writing a recipe…</p>
+      </div>
+    );
+  }
+  if (slot.status === 'error') {
+    return (
+      <div className="card">
+        <p style={{ margin: 0 }}>This recipe didn't come through. {slot.error}</p>
+        <button type="button" className="btn" style={{ marginTop: 12 }} onClick={onRetry}>Try again</button>
+      </div>
+    );
+  }
+  const r = slot.recipe;
+  return (
+    <article className="card">
+      <h2>{r.title}</h2>
+      <Meta recipe={r} />
+      {r.summary && <p style={{ margin: '8px 0 0', fontSize: 15 }}>{r.summary}</p>}
+      {r.overTime && <div className="warn">Takes longer than your {minutes} minutes.</div>}
+      <NeededLine recipe={r} />
+      <button type="button" className="btn primary" onClick={() => onOpen(r)}>View recipe</button>
+    </article>
+  );
+}
+
+function Results({ slots, minutes, onOpen, onRetry, onAgain, onEdit }) {
+  const loading = slots.some((s) => s.status === 'loading');
   return (
     <>
       <button type="button" className="btn" onClick={onEdit} style={{ marginBottom: 14 }}>← Edit ingredients</button>
       <h1>Your meal options</h1>
       <p className="lead">Pick the one that fits. Missing items are shown before you open a recipe.</p>
-      {busy ? (
-        <>
-          <div className="skeleton" aria-hidden="true" />
-          <div className="skeleton" aria-hidden="true" />
-          <p className="small" role="status">Finding two dinners…</p>
-        </>
-      ) : (
-        result?.recipes?.map((r, i) => (
-          <article className="card" key={`${r.title}-${i}`}>
-            <h2>{r.title}</h2>
-            <Meta recipe={r} />
-            {r.summary && <p style={{ margin: '8px 0 0', fontSize: 15 }}>{r.summary}</p>}
-            {r.overTime && <div className="warn">Takes longer than your {result.minutes} minutes.</div>}
-            <NeededLine recipe={r} />
-            <button type="button" className="btn primary" onClick={() => onOpen(r)}>View recipe</button>
-          </article>
-        ))
-      )}
-      {!busy && result?.note && <div className="warn" role="status">{result.note}</div>}
-      {error && <div className="error" role="alert">{error}</div>}
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <button type="button" className="btn" onClick={onAgain} disabled={busy}>Show 2 different ones</button>
+      <div role="status" className="sr-only">{loading ? 'Writing recipes…' : 'Recipes ready.'}</div>
+      {slots.map((slot, i) => (
+        <SlotCard key={i} slot={slot} minutes={minutes} onOpen={onOpen} onRetry={() => onRetry(i)} />
+      ))}
+      <div className="row">
+        <button type="button" className="btn" onClick={onAgain} disabled={loading}>Show 2 different ones</button>
       </div>
       <p className="small" style={{ marginTop: 16 }}>AI-generated from your ingredients. Check allergens and that meat and eggs are fully cooked.</p>
     </>
@@ -347,7 +362,8 @@ export default function Home() {
   const [items, setItems] = useState([]);
   const [minutes, setMinutes] = useState(null);
   const [cuisines, setCuisines] = useState([]);
-  const [result, setResult] = useState(null);
+  const [slots, setSlots] = useState([]);
+  const [usedMinutes, setUsedMinutes] = useState(null);
   const [recipe, setRecipe] = useState(null);
   const [recipeFrom, setRecipeFrom] = useState('results');
   const [saved, setSaved] = useState(null);
@@ -377,20 +393,26 @@ export default function Home() {
     }
   };
 
-  const generate = async () => {
-    const active = items.filter((i) => i.on).map((i) => i.name);
-    setBusy(true);
-    setError('');
-    setResult(null);
-    setScreen('results');
+  const fetchSlot = async (i, payload) => {
+    setSlots((prev) => prev.map((s, j) => (j === i ? { status: 'loading' } : s)));
     try {
-      const data = await postJSON('/api/recipes', { ingredients: active, minutes, cuisines });
-      setResult(data);
+      const data = await postJSON('/api/recipes', { ...payload, slot: i });
+      setSlots((prev) => prev.map((s, j) => (j === i ? { status: 'ok', recipe: data.recipe } : s)));
     } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
+      setSlots((prev) => prev.map((s, j) => (j === i ? { status: 'error', error: e.message } : s)));
     }
+  };
+
+  const currentPayload = () => ({ ingredients: items.filter((i) => i.on).map((i) => i.name), minutes, cuisines });
+
+  const generate = () => {
+    const payload = currentPayload();
+    setError('');
+    setUsedMinutes(minutes);
+    setSlots([{ status: 'loading' }, { status: 'loading' }]);
+    setScreen('results');
+    fetchSlot(0, payload);
+    fetchSlot(1, payload);
   };
 
   const save = (r) => {
@@ -441,14 +463,14 @@ export default function Home() {
 
       {screen === 'results' && (
         <Results
-          result={result}
-          busy={busy}
-          error={error}
+          slots={slots}
+          minutes={usedMinutes}
           onOpen={(r) => {
             setRecipe(r);
             setRecipeFrom('results');
             setScreen('recipe');
           }}
+          onRetry={(i) => fetchSlot(i, currentPayload())}
           onAgain={generate}
           onEdit={() => setScreen('review')}
         />
@@ -459,8 +481,8 @@ export default function Home() {
           recipe={recipe}
           saved={saved}
           onSave={save}
-          backLabel={recipeFrom === 'results' && result ? 'Back to options' : 'Back'}
-          onBack={() => setScreen(recipeFrom === 'results' && result ? 'results' : 'landing')}
+          backLabel={recipeFrom === 'results' && slots.length ? 'Back to options' : 'Back'}
+          onBack={() => setScreen(recipeFrom === 'results' && slots.length ? 'results' : 'landing')}
         />
       )}
     </main>

@@ -62,7 +62,7 @@ test('a busy model falls back to the second Gemini model', async () => {
     return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":1}' } }] }), { status: 200 });
   };
   assert.deepEqual(await call(), { ok: 1 });
-  assert.deepEqual(models, ['gemini-3.6-flash', 'gemini-3.8-flash']);
+  assert.deepEqual(models, ['gemini-3.6-flash', 'gemini-3.1-flash-lite']);
 });
 
 test('an unsupported thinking level is retried without it', async () => {

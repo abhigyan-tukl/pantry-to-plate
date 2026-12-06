@@ -1,4 +1,4 @@
-// Generates two recipes from the confirmed pantry, then checks them in code:
+// Generates one of two recipes (slot 0 or 1) from the confirmed pantry, then checks them in code:
 // what is "Also needed" and whether a recipe runs over the time given.
 import { NextResponse } from 'next/server';
 import { structuredCall } from '../../../lib/openai.js';
@@ -123,19 +123,15 @@ export async function POST(request) {
 Time limit: ${minutes ? `${minutes} minutes` : 'none given (keep it a weeknight dinner, under 45 minutes)'}.
 Use a common cuisine name such as: ${CUISINES.join(', ')}.`;
 
-  const results = await Promise.allSettled(
-    briefs(cuisines).map((brief) =>
-      structuredCall({ system, user: `${user}\n${brief}`, schemaName: 'recipe', schema, temperature: 0.8, timeoutMs: 55000 }),
-    ),
-  );
-  const recipes = results
-    .filter((r) => r.status === 'fulfilled' && r.value?.recipe)
-    .map((r) => shape(r.value.recipe, pantry, minutes));
-
-  if (recipes.length === 0) {
-    const err = results.find((r) => r.status === 'rejected')?.reason;
-    return NextResponse.json({ error: err?.message || 'Could not find recipes. Please try again.' }, { status: err?.status || 502 });
+  // The page asks for each recipe separately (slot 0 and slot 1), so it can show
+  // the first one as soon as it is ready instead of waiting for both.
+  const slot = body?.slot === 1 ? 1 : 0;
+  const brief = briefs(cuisines)[slot];
+  try {
+    const out = await structuredCall({ system, user: `${user}\n${brief}`, schemaName: 'recipe', schema, temperature: 0.8, timeoutMs: 55000 });
+    if (!out?.recipe) throw new Error('No recipe in the answer.');
+    return NextResponse.json({ recipe: shape(out.recipe, pantry, minutes), slot, minutes });
+  } catch (err) {
+    return NextResponse.json({ error: err.message || 'Could not find a recipe. Please try again.' }, { status: err.status || 502 });
   }
-  const note = recipes.length < 2 ? 'Only one recipe came back this time. Tap "Show 2 different ones" to try again.' : '';
-  return NextResponse.json({ recipes, pantry, minutes, cuisines, note });
 }
