@@ -124,6 +124,35 @@ function MicIcon() {
   );
 }
 
+
+// WhatsApp feedback: opens a chat with a pre-filled message. With
+// NEXT_PUBLIC_FEEDBACK_WHATSAPP set (international digits, e.g. 4917612345678),
+// it opens the owner's chat directly; without it, the person picks a contact.
+const FEEDBACK_NUMBER = (process.env.NEXT_PUBLIC_FEEDBACK_WHATSAPP || '').replace(/\D/g, '');
+
+function whatsappLink(text) {
+  const base = FEEDBACK_NUMBER ? `https://wa.me/${FEEDBACK_NUMBER}` : 'https://wa.me/';
+  return `${base}?text=${encodeURIComponent(text)}`;
+}
+
+function WhatsAppIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21" />
+      <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
+    </svg>
+  );
+}
+
+function FeedbackLink({ text, label }) {
+  return (
+    <a className="btn feedback" href={whatsappLink(text)} target="_blank" rel="noopener noreferrer">
+      <WhatsAppIcon />
+      {label}
+    </a>
+  );
+}
+
 // ---------- Screens ----------
 function Landing({ text, setText, onReview, busy, error }) {
   const voice = useVoice((spoken) => setText((t) => (t ? `${t.trim()} ${spoken}` : spoken)));
@@ -283,7 +312,7 @@ function SlotCard({ slot, minutes, onOpen, onRetry }) {
   );
 }
 
-function Results({ slots, minutes, onOpen, onRetry, onAgain, onEdit }) {
+function Results({ slots, minutes, pantry, onOpen, onRetry, onAgain, onEdit }) {
   const loading = slots.some((s) => s.status === 'loading');
   return (
     <>
@@ -297,6 +326,14 @@ function Results({ slots, minutes, onOpen, onRetry, onAgain, onEdit }) {
       <div className="row">
         <button type="button" className="btn" onClick={onAgain} disabled={loading}>Show 2 different ones</button>
       </div>
+      {!loading && (
+        <div style={{ marginTop: 14 }}>
+          <FeedbackLink
+            label="Neither works? Tell me why"
+            text={`Pantry to Plate feedback\nNeither recipe worked for me because: \n\nI had: ${pantry.join(', ')}\nRecipes shown: ${slots.filter((x) => x.status === 'ok').map((x) => x.recipe.title).join(' / ') || 'none'}`}
+          />
+        </div>
+      )}
       <p className="small" style={{ marginTop: 16 }}>AI-generated from your ingredients. Check allergens and that meat and eggs are fully cooked.</p>
     </>
   );
@@ -350,6 +387,16 @@ function Recipe({ recipe, onBack, backLabel, saved, onSave }) {
           {saved ? 'Replace saved meal with this one' : 'Save this recipe'}
         </button>
       )}
+
+      <section className="card" style={{ marginTop: 18 }} aria-labelledby="fb-h">
+        <h3 id="fb-h">How was it?</h3>
+        <p className="small" style={{ margin: '6px 0 12px' }}>One tap opens WhatsApp with a short message ready. Just fill in the blanks.</p>
+        <FeedbackLink
+          label="Send feedback on WhatsApp"
+          text={`Pantry to Plate feedback\nRecipe: ${recipe.title}\nWill I cook it? (Yes / Maybe / No): \nAnything confusing or missing: `}
+        />
+      </section>
+
       <p className="small" style={{ marginTop: 16 }}>AI-generated from your ingredients. Check allergens and that meat and eggs are fully cooked.</p>
     </>
   );
@@ -468,6 +515,7 @@ export default function Home() {
         <Results
           slots={slots}
           minutes={usedMinutes}
+          pantry={items.filter((i) => i.on).map((i) => i.name)}
           onOpen={(r) => {
             setRecipe(r);
             setRecipeFrom('results');

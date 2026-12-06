@@ -116,6 +116,8 @@ textarea:focus, input:focus, button:focus-visible { outline: 3px solid #9bb88f; 
 .btn.block { width: 100%; }
 .btn.icon { width: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .btn.icon.live { background: #b3261e; border-color: #b3261e; color: #fff; }
+.btn.feedback { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+
 .btn.link { border: 0; padding: 8px 0; min-height: 0; text-decoration: underline; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
