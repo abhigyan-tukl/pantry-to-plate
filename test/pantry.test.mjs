@@ -77,3 +77,31 @@ test('basic split leaves out people counts', () => {
     ['rice', '6 eggs', 'amla', 'onion'],
   );
 });
+
+import { tidyItem } from '../lib/pantry.js';
+
+test('tidyItem removes a repeated amount', () => {
+  assert.equal(tidyItem('100g chicken 100 gms'), '100 g chicken');
+  assert.equal(tidyItem('200 g paneer'), '200 g paneer');
+  assert.equal(tidyItem('4 eggs'), '4 eggs');
+  assert.equal(tidyItem('chicken 100 gms'), 'chicken 100 gms');
+});
+
+test('minutes in everyday words', () => {
+  const cases = { 'I have half an hour': 30, 'about an hour': 60, '45 mins': 45, 'twenty minutes': 20,
+    'an hour and a half': 90, '1.5 hours': 90, 'quarter of an hour': 15, 'quick dinner': null, 'I have 25 minutes': 25 };
+  for (const [text, want] of Object.entries(cases)) assert.equal(minutesFromText(text), want, text);
+});
+
+test('people in everyday words', () => {
+  const cases = { 'cooking for four': 4, 'for 4 people': 4, 'two of us': 2, 'me and my wife': 2, 'just me tonight': 1,
+    'family of 5': 5, 'me and my wife and 2 kids': 4, 'we are 3': 3, 'serves six': 6, 'I have half an hour': null, 'an onion': null };
+  for (const [text, want] of Object.entries(cases)) assert.equal(servingsFromText(text), want, text);
+});
+
+test('basic split ignores time and people phrases', () => {
+  assert.deepEqual(
+    splitPantryText('chicken 100 gms, rice and an onion. me and my wife, half an hour'),
+    ['chicken 100 gms', 'rice', 'an onion'],
+  );
+});
