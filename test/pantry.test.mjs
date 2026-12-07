@@ -51,3 +51,22 @@ test('minutesFromText', () => {
   assert.equal(minutesFromText('about 1 hour'), 60);
   assert.equal(minutesFromText('no time given'), null);
 });
+
+import { notUsed, servingsFromText } from '../lib/pantry.js';
+
+test('amounts and units do not break matching', () => {
+  assert.ok(covers('200 g paneer', 'paneer'));
+  assert.ok(covers('4 eggs', 'egg'));
+  assert.ok(covers('2 cups rice', 'basmati rice'));
+});
+
+test('notUsed lists pantry items the recipe left out', () => {
+  assert.deepEqual(notUsed(['rice', 'eggs', 'amla', 'coconut'], ['rice', 'egg', 'oil']), ['amla', 'coconut']);
+});
+
+test('servingsFromText reads people counts', () => {
+  assert.equal(servingsFromText('cooking for 4 tonight'), 4);
+  assert.equal(servingsFromText('we are 3 people'), 3);
+  assert.equal(servingsFromText('family of 5'), 5);
+  assert.equal(servingsFromText('I have 25 minutes'), null);
+});

@@ -133,6 +133,15 @@ textarea:focus, input:focus, button:focus-visible { outline: 3px solid #9bb88f; 
   cursor: pointer;
 }
 .chip.off { background: transparent; color: var(--muted); border-color: var(--line); text-decoration: line-through; }
+.chip-wrap { display: inline-flex; align-items: center; border-radius: 999px; background: var(--ok-bg); border: 1px solid var(--green); }
+.chip-wrap.off { background: transparent; border-color: var(--line); }
+.chip-wrap .chip { border: 0; background: transparent; padding-right: 6px; }
+.chip-x {
+  font: inherit; font-size: 18px; line-height: 1;
+  min-width: 36px; min-height: 40px; padding: 0 12px 0 4px;
+  border: 0; background: transparent; color: var(--muted); cursor: pointer; border-radius: 0 999px 999px 0;
+}
+.chip-x:hover { color: #8a1c12; }
 .chip.choice { background: transparent; color: var(--green-dark); }
 .chip.choice.on { background: var(--green); color: #fff; }
 

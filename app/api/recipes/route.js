@@ -2,8 +2,8 @@
 // what is "Also needed" and whether a recipe runs over the time given.
 import { NextResponse } from 'next/server';
 import { structuredCall } from '../../../lib/openai.js';
-import { alsoNeeded } from '../../../lib/pantry.js';
-import { CUISINES, rateLimited, cleanItems, cleanMinutes, cleanCuisines } from '../../../lib/limits.js';
+import { alsoNeeded, notUsed } from '../../../lib/pantry.js';
+import { CUISINES, rateLimited, cleanItems, cleanMinutes, cleanCuisines, cleanServings } from '../../../lib/limits.js';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -50,11 +50,13 @@ const schema = {
 };
 
 const system = `You are a practical home cook suggesting weeknight dinners.
-Write ONE recipe for 2 servings, built mainly from the person's ingredients. Be concise.
+Write ONE recipe, for the number of servings you are given, built mainly from the person's ingredients. Be concise.
 Rules:
-- Use the person's ingredients as the base. Add as few extra ingredients as possible (common oil, salt, spices and pantry staples are fine; at most 4 extras that are not staples).
+- Do NOT try to use every ingredient. Pick the ones that genuinely belong together in one good dish (usually 3 to 7 of them) and leave out anything that would clash in taste or texture. A tasty, normal dish matters more than using everything.
+- Add as few extra ingredients as possible (common oil, salt, spices and pantry staples are fine; at most 4 extras that are not staples).
+- If the person gave an amount for an ingredient (e.g. "4 eggs", "200 g paneer"), never use more than that amount.
 - When you use one of their ingredients, name it in "ingredients" exactly as they wrote it.
-- List EVERY ingredient the recipe needs in "ingredients", staples and spices included, with a quantity for 2 servings in metric or spoons/cups.
+- List EVERY ingredient the recipe needs in "ingredients", staples and spices included, with a quantity for the requested servings in metric, spoons/cups or pieces.
 - Respect the time limit if one is given: total_minutes is prep plus cooking, realistic, and within the limit.
 - Cuisine: follow the cuisine instruction you are given. Use the cuisine's common name in "cuisine".
 - Steps: 4 to 7 short steps in order, one or two sentences each. For each step, "adds" lists only the ingredients added in that step with their quantity (e.g. "1 tbsp oil"); it may be empty.
@@ -75,11 +77,11 @@ function briefs(cuisines) {
   }
   return [
     'Cuisine: whichever fits these ingredients best. Make the most natural, familiar dish for them.',
-    'Cuisine: pick a different cuisine from the most obvious one for these ingredients, and a different style of dish (for example a bowl, wrap, soup or salad).',
+    'Cuisine: pick a different cuisine from the most obvious one for these ingredients, and a different style of dish (for example a bowl, wrap, soup or salad). It may use a different selection of their ingredients.',
   ];
 }
 
-function shape(recipe, pantry, minutes) {
+function shape(recipe, pantry, minutes, servings) {
   const names = (recipe.ingredients || []).map((i) => i.name).filter(Boolean);
   const missing = alsoNeeded(names, pantry);
   const total = Number(recipe.total_minutes) || null;
@@ -87,7 +89,7 @@ function shape(recipe, pantry, minutes) {
     title: String(recipe.title || 'Untitled dish').slice(0, 80),
     cuisine: String(recipe.cuisine || '').slice(0, 30),
     totalMinutes: total,
-    servings: Number(recipe.servings) || 2,
+    servings: servings || Number(recipe.servings) || 2,
     summary: String(recipe.summary || '').slice(0, 200),
     ingredients: (recipe.ingredients || []).slice(0, 25).map((i) => ({
       name: String(i.name).slice(0, 60),
@@ -98,6 +100,7 @@ function shape(recipe, pantry, minutes) {
       instruction: String(s.instruction).slice(0, 400),
     })),
     alsoNeeded: missing,
+    notUsed: notUsed(pantry, names),
     overTime: Boolean(minutes && total && total > minutes),
   };
 }
@@ -115,11 +118,13 @@ export async function POST(request) {
   const pantry = cleanItems(body?.ingredients);
   const minutes = cleanMinutes(body?.minutes);
   const cuisines = cleanCuisines(body?.cuisines);
+  const servings = cleanServings(body?.servings) || 2;
   if (pantry.length === 0) {
     return NextResponse.json({ error: 'Add at least one ingredient.' }, { status: 400 });
   }
 
   const user = `<ingredients>\n${pantry.map((p) => `- ${p}`).join('\n')}\n</ingredients>
+Servings: ${servings} ${servings === 1 ? 'person' : 'people'}.
 Time limit: ${minutes ? `${minutes} minutes` : 'none given (keep it a weeknight dinner, under 45 minutes)'}.
 Use a common cuisine name such as: ${CUISINES.join(', ')}.`;
 
@@ -130,7 +135,7 @@ Use a common cuisine name such as: ${CUISINES.join(', ')}.`;
   try {
     const out = await structuredCall({ system, user: `${user}\n${brief}`, schemaName: 'recipe', schema, temperature: 0.8, timeoutMs: 55000 });
     if (!out?.recipe) throw new Error('No recipe in the answer.');
-    return NextResponse.json({ recipe: shape(out.recipe, pantry, minutes), slot, minutes });
+    return NextResponse.json({ recipe: shape(out.recipe, pantry, minutes, servings), slot, minutes });
   } catch (err) {
     return NextResponse.json({ error: err.message || 'Could not find a recipe. Please try again.' }, { status: err.status || 502 });
   }

@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 
 const CUISINES = ['Indian', 'Italian', 'Mexican', 'Chinese', 'Thai', 'Mediterranean', 'Middle Eastern', 'American'];
-const EXAMPLE = 'I have cooked rice, eggs, spinach, an onion and some tomatoes. I have 25 minutes.';
+const EXAMPLE = 'I have cooked rice, 4 eggs, spinach, an onion and some tomatoes. Cooking for 2, I have 25 minutes.';
 const SAVED_KEY = 'p2p.savedMeal.v1';
+const SESSION_KEY = 'p2p.session.v1';
 
 async function postJSON(url, payload) {
   const res = await fetch(url, {
@@ -166,7 +167,7 @@ function Landing({ text, setText, onReview, busy, error }) {
           id="pantry"
           value={text}
           maxLength={600}
-          placeholder="e.g. cooked rice, eggs, spinach, an onion. I have 25 minutes."
+          placeholder="e.g. cooked rice, 4 eggs, spinach, an onion. Cooking for 3, I have 25 minutes."
           onChange={(e) => setText(e.target.value)}
         />
         {voice.listening && <p className="small" role="status">Listening… tap the mic again when you're done.</p>}
@@ -202,15 +203,16 @@ function Landing({ text, setText, onReview, busy, error }) {
   );
 }
 
-function Review({ items, setItems, minutes, setMinutes, cuisines, setCuisines, onBack, onGenerate, busy, error }) {
+function Review({ items, setItems, minutes, setMinutes, servings, setServings, cuisines, setCuisines, onBack, onGenerate, busy, error }) {
   const [newItem, setNewItem] = useState('');
   const active = items.filter((i) => i.on);
 
   const toggleItem = (idx) => setItems(items.map((it, i) => (i === idx ? { ...it, on: !it.on } : it)));
+  const removeItem = (idx) => setItems(items.filter((_, i) => i !== idx));
   const addItem = () => {
     const name = newItem.trim().toLowerCase().slice(0, 40);
     if (name.length < 2) return;
-    if (!items.some((i) => i.name === name) && items.length < 25) setItems([...items, { name, on: true }]);
+    if (!items.some((i) => i.name === name) && items.length < 25) setItems([...items, { name, on: true, added: true }]);
     setNewItem('');
   };
   const toggleCuisine = (c) => {
@@ -223,14 +225,17 @@ function Review({ items, setItems, minutes, setMinutes, cuisines, setCuisines, o
     <>
       <button type="button" className="btn" onClick={onBack} style={{ marginBottom: 14 }}>← Edit description</button>
       <h1>Check your ingredients</h1>
-      <p className="lead">Tap an item to leave it out. Add anything we missed.</p>
+      <p className="lead">Tap × to remove an item, or tap its name to skip it this time. Add anything we missed, with amounts if you like (e.g. "4 eggs").</p>
 
       <div className="card stack">
         <div className="chips" aria-label="Your ingredients">
           {items.map((it, idx) => (
-            <button key={it.name} type="button" className={`chip${it.on ? '' : ' off'}`} aria-pressed={it.on} onClick={() => toggleItem(idx)}>
-              {it.name}
-            </button>
+            <span key={it.name} className={`chip-wrap${it.on ? '' : ' off'}`}>
+              <button type="button" className={`chip${it.on ? '' : ' off'}`} aria-pressed={it.on} onClick={() => toggleItem(idx)}>
+                {it.name}
+              </button>
+              <button type="button" className="chip-x" aria-label={`Remove ${it.name}`} onClick={() => removeItem(idx)}>×</button>
+            </span>
           ))}
           {items.length === 0 && <p className="small">No ingredients yet. Add one below.</p>}
         </div>
@@ -242,6 +247,10 @@ function Review({ items, setItems, minutes, setMinutes, cuisines, setCuisines, o
       </div>
 
       <div className="card stack">
+        <div>
+          <label htmlFor="servings">Cooking for (people)</label>
+          <input id="servings" type="number" inputMode="numeric" min={1} max={12} value={servings} onChange={(e) => setServings(e.target.value ? Math.min(12, Math.max(1, Number(e.target.value))) : 2)} style={{ maxWidth: 160 }} />
+        </div>
         <div>
           <label htmlFor="minutes">Time to cook (minutes)</label>
           <input id="minutes" type="number" inputMode="numeric" min={5} max={240} value={minutes ?? ''} placeholder="No limit" onChange={(e) => setMinutes(e.target.value ? Number(e.target.value) : null)} style={{ maxWidth: 160 }} />
@@ -307,6 +316,7 @@ function SlotCard({ slot, minutes, onOpen, onRetry }) {
       {r.summary && <p style={{ margin: '8px 0 0', fontSize: 15 }}>{r.summary}</p>}
       {r.overTime && <div className="warn">Takes longer than your {minutes} minutes.</div>}
       <NeededLine recipe={r} />
+      {r.notUsed?.length > 0 && <p className="small" style={{ margin: '0 0 10px' }}>Not used in this one: {r.notUsed.join(', ')}</p>}
       <button type="button" className="btn primary" onClick={() => onOpen(r)}>View recipe</button>
     </article>
   );
@@ -408,6 +418,8 @@ export default function Home() {
   const [text, setText] = useState('');
   const [items, setItems] = useState([]);
   const [minutes, setMinutes] = useState(null);
+  const [servings, setServings] = useState(2);
+  const [parsedText, setParsedText] = useState('');
   const [cuisines, setCuisines] = useState([]);
   const [slots, setSlots] = useState([]);
   const [usedMinutes, setUsedMinutes] = useState(null);
@@ -418,6 +430,30 @@ export default function Home() {
   const [error, setError] = useState('');
 
   useEffect(() => setSaved(readSaved()), []);
+
+  // Keep the current list on this device, so going back or reloading doesn't lose it.
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(SESSION_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (typeof d.text === 'string') setText(d.text);
+        if (Array.isArray(d.items)) setItems(d.items);
+        if (d.minutes !== undefined) setMinutes(d.minutes);
+        if (d.servings) setServings(d.servings);
+        if (Array.isArray(d.cuisines)) setCuisines(d.cuisines);
+        if (typeof d.parsedText === 'string') setParsedText(d.parsedText);
+      }
+    } catch {}
+    setRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      window.localStorage.setItem(SESSION_KEY, JSON.stringify({ text, items, minutes, servings, cuisines, parsedText }));
+    } catch {}
+  }, [restored, text, items, minutes, servings, cuisines, parsedText]);
   useEffect(() => {
     window.scrollTo({ top: 0 });
     setError('');
@@ -425,13 +461,24 @@ export default function Home() {
 
   const review = async (description, isExample = false) => {
     if (isExample) setText(description);
+    // Same description as last time: keep the list as the person left it.
+    if (description.trim() === parsedText.trim() && items.length > 0) {
+      setScreen('review');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
       const data = await postJSON('/api/parse', { text: description });
-      setItems(data.ingredients.map((name) => ({ name, on: true })));
+      // Keep items the person added by hand and the ones they chose to skip.
+      const skipped = new Set(items.filter((i) => !i.on).map((i) => i.name));
+      const fresh = data.ingredients.map((name) => ({ name, on: !skipped.has(name) }));
+      const added = items.filter((i) => i.added && !fresh.some((f) => f.name === i.name));
+      setItems([...fresh, ...added].slice(0, 25));
       setMinutes(data.minutes);
+      if (data.servings) setServings(data.servings);
       setCuisines(data.cuisines || []);
+      setParsedText(description);
       setScreen('review');
     } catch (e) {
       setError(e.message);
@@ -450,7 +497,7 @@ export default function Home() {
     }
   };
 
-  const currentPayload = () => ({ ingredients: items.filter((i) => i.on).map((i) => i.name), minutes, cuisines });
+  const currentPayload = () => ({ ingredients: items.filter((i) => i.on).map((i) => i.name), minutes, servings, cuisines });
 
   const generate = () => {
     const payload = currentPayload();
@@ -502,6 +549,8 @@ export default function Home() {
           setItems={setItems}
           minutes={minutes}
           setMinutes={setMinutes}
+          servings={servings}
+          setServings={setServings}
           cuisines={cuisines}
           setCuisines={setCuisines}
           onBack={() => setScreen('landing')}
