@@ -98,21 +98,21 @@ test('fast tasks try the lighter model first', async () => {
   assert.equal(model, 'gemini-3.1-flash-lite');
 });
 
-test('Groq joins as the backup when GROQ_API_KEY is set', async () => {
+test('with GROQ_API_KEY, Groq goes first and Gemini is the backup', async () => {
   process.env.AI_API_KEY = 'g';
   process.env.GROQ_API_KEY = 'q';
   const calls = [];
   globalThis.fetch = async (url, opts) => {
     const body = JSON.parse(opts.body);
     calls.push({ url, model: body.model, format: body.response_format.type, auth: opts.headers.Authorization });
-    if (calls.length === 1) return new Response(JSON.stringify({ error: { message: 'high demand' } }), { status: 503 });
+    if (calls.length === 1) return new Response(JSON.stringify({ error: { message: 'Failed to generate JSON' } }), { status: 400 });
     return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":4}' } }] }), { status: 200 });
   };
   assert.deepEqual(await call(), { ok: 4 });
-  assert.equal(calls[0].model, 'gemini-3.6-flash');
-  assert.equal(calls[1].url, 'https://api.groq.com/openai/v1/chat/completions');
-  assert.equal(calls[1].auth, 'Bearer q');
-  assert.equal(calls[1].format, 'json_object');
+  assert.equal(calls[0].url, 'https://api.groq.com/openai/v1/chat/completions');
+  assert.equal(calls[0].auth, 'Bearer q');
+  assert.equal(calls[0].format, 'json_object');
+  assert.equal(calls[1].model, 'gemini-3.6-flash');
 });
 
 test('only Groq configured still works', async () => {
