@@ -97,3 +97,26 @@ test('fast tasks try the lighter model first', async () => {
   await structuredCall({ system: 's', user: 'u', schemaName: 'x', schema: {}, fast: true });
   assert.equal(model, 'gemini-3.1-flash-lite');
 });
+
+test('Groq joins as the backup when GROQ_API_KEY is set', async () => {
+  process.env.AI_API_KEY = 'g';
+  process.env.GROQ_API_KEY = 'q';
+  const calls = [];
+  globalThis.fetch = async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    calls.push({ url, model: body.model, format: body.response_format.type, auth: opts.headers.Authorization });
+    if (calls.length === 1) return new Response(JSON.stringify({ error: { message: 'high demand' } }), { status: 503 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":4}' } }] }), { status: 200 });
+  };
+  assert.deepEqual(await call(), { ok: 4 });
+  assert.equal(calls[0].model, 'gemini-3.6-flash');
+  assert.equal(calls[1].url, 'https://api.groq.com/openai/v1/chat/completions');
+  assert.equal(calls[1].auth, 'Bearer q');
+  assert.equal(calls[1].format, 'json_object');
+});
+
+test('only Groq configured still works', async () => {
+  process.env.GROQ_API_KEY = 'q';
+  globalThis.fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":5}' } }] }), { status: 200 });
+  assert.deepEqual(await call(), { ok: 5 });
+});

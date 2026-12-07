@@ -46,6 +46,7 @@ npm test                     # matching and API-client tests
    - `AI_API_KEY`: your key from Google AI Studio (aistudio.google.com → Get API key)
    - `AI_PROVIDER` (optional): `gemini` (default), `openai` or `groq`
    - `AI_MODEL` (optional): override the default model if the provider has retired it
+   - `GROQ_API_KEY` (optional, recommended): a free Groq key used automatically when Gemini is busy
 3. **Deploy.** Every push to `main` redeploys automatically.
 
 On Gemini's free tier, Google may use requests to improve its products, so the app tells users not to include personal details. On a paid provider, set a spending limit before sharing the link.
