@@ -76,8 +76,8 @@ function briefs(cuisines) {
   }
   if (cuisines.length === 1) {
     return [
-      `Cuisine: ${cuisines[0]}. Make a dry dish: stir-fried, sauteed, roasted or grilled.`,
-      `Cuisine: ${cuisines[0]}. Make a dish with a sauce, gravy or broth, or a baked dish.`,
+      `Cuisine: ${cuisines[0]}. Make a DRY dish: stir-fried, sauteed, roasted, grilled or a rice dish.`,
+      `Cuisine: ${cuisines[0]}. Make a WET dish: a curry, gravy, stew, soup or baked dish. It must NOT be fried rice, a stir-fry or any other dry dish.`,
     ];
   }
   return [
