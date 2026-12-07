@@ -385,7 +385,7 @@ function Recipe({ recipe, onBack, backLabel, saved, onSave }) {
         <summary style={{ fontWeight: 600, cursor: 'pointer' }}>All ingredients ({recipe.ingredients.length})</summary>
         <ul style={{ margin: '10px 0 0', paddingLeft: 18 }}>
           {recipe.ingredients.map((ing, i) => (
-            <li key={i}>{ing.quantity} {ing.name}</li>
+            <li key={i}>{[ing.quantity, ing.name].filter(Boolean).join(' ')}{ing.prep ? `, ${ing.prep}` : ''}</li>
           ))}
         </ul>
       </details>
