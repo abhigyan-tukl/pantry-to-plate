@@ -198,7 +198,7 @@ function Landing({ text, setText, onReview, busy, error }) {
           {busy ? (<><span className="spinner" aria-hidden="true" />Reading your list…</>) : 'Review my ingredients'}
         </button>
       </div>
-      <p className="small">No sign-up. Your list is sent to Google's Gemini AI to suggest recipes, so don't include personal details.</p>
+      <p className="small">No sign-up. Your list is sent to AI services (Groq, with Google Gemini as backup) to suggest recipes, so don't include personal details.</p>
     </>
   );
 }
@@ -225,7 +225,7 @@ function Review({ items, setItems, minutes, setMinutes, servings, setServings, c
     <>
       <button type="button" className="btn" onClick={onBack} style={{ marginBottom: 14 }}>← Edit description</button>
       <h1>Check your ingredients</h1>
-      <p className="lead">Tap × to remove an item, or tap its name to skip it this time. Add anything we missed, with amounts if you like (e.g. "4 eggs").</p>
+      <p className="lead">Tap × to remove an item, or tap its name to skip it this time. Add anything we missed, with amounts if you like (e.g. "eggs (4)").</p>
 
       <div className="card stack">
         <div className="chips" aria-label="Your ingredients">
