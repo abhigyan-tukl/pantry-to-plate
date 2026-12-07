@@ -112,7 +112,7 @@ test('with GROQ_API_KEY, Groq goes first and Gemini is the backup', async () => 
   assert.equal(calls[0].url, 'https://api.groq.com/openai/v1/chat/completions');
   assert.equal(calls[0].auth, 'Bearer q');
   assert.equal(calls[0].format, 'json_object');
-  assert.equal(calls[1].model, 'gemini-3.6-flash');
+  assert.equal(calls[1].model, 'openai/gpt-oss-20b');
 });
 
 test('only Groq configured still works', async () => {

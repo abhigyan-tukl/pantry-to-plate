@@ -23,3 +23,8 @@ test('clean lines stay as they are', () => {
   assert.equal(line({ quantity: '½ tsp', name: 'turmeric', prep: '' }), '½ tsp turmeric');
   assert.equal(line({ quantity: '2 large', name: 'eggs', prep: 'beaten' }), '2 large eggs, beaten');
 });
+
+test('"to taste" goes after the name', () => {
+  assert.equal(line({ quantity: 'to taste', name: 'salt', prep: '' }), 'salt, to taste');
+  assert.equal(line({ quantity: 'as needed', name: 'coriander', prep: 'chopped' }), 'coriander, as needed, chopped');
+});
