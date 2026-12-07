@@ -70,3 +70,10 @@ test('servingsFromText reads people counts', () => {
   assert.equal(servingsFromText('family of 5'), 5);
   assert.equal(servingsFromText('I have 25 minutes'), null);
 });
+
+test('basic split leaves out people counts', () => {
+  assert.deepEqual(
+    splitPantryText('rice, 6 eggs, amla, onion. Cooking for 4, 30 minutes'),
+    ['rice', '6 eggs', 'amla', 'onion'],
+  );
+});
